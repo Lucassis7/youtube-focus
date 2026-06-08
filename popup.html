@@ -1,31 +1,30 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <style>
-    body{
-      width:250px;
-      padding:16px;
-      font-family:Arial;
-    }
-
-    h2{
-      margin-top:0;
-    }
-
-    .stat{
-      font-size:20px;
-      font-weight:bold;
-    }
-  </style>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="popup.css">
 </head>
+
 <body>
 
-<h2>YouTube Focus</h2>
+<div class="container">
 
-<p>Distrações bloqueadas:</p>
+  <h1>YouTube Focus</h1>
 
-<div id="counter" class="stat">
-0
+  <div class="counter">
+    <span id="counter">0</span>
+    <p>Distrações bloqueadas</p>
+  </div>
+
+  <label class="switch">
+    <input type="checkbox" id="toggle">
+    <span class="slider"></span>
+  </label>
+
+  <p id="status">
+    Proteção Ativada
+  </p>
+
 </div>
 
 <script src="popup.js"></script>
