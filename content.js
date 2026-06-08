@@ -4,34 +4,70 @@
   const SUBSCRIPTIONS_URL =
     "https://www.youtube.com/feed/subscriptions";
 
-  async function getSettings() {
-    return new Promise((resolve) => {
-      chrome.storage.local.get(
-        ["enabled", "blockedCount"],
-        (data) => {
-          resolve({
-            enabled: data.enabled ?? true,
-            blockedCount: data.blockedCount ?? 0,
-          });
-        }
+  async function safeGet(keys) {
+    try {
+      return await chrome.storage.local.get(
+        keys
       );
+    } catch {
+      return {};
+    }
+  }
+
+  async function safeSet(data) {
+    try {
+      await chrome.storage.local.set(
+        data
+      );
+    } catch {}
+  }
+
+  try {
+    chrome.storage.onChanged.addListener(
+      (changes, areaName) => {
+        if (
+          areaName === "local" &&
+          changes.enabled &&
+          changes.enabled.oldValue !==
+            changes.enabled.newValue
+        ) {
+          location.reload();
+        }
+      }
+    );
+  } catch (error) {
+    console.warn(error);
+  }
+
+  async function getSettings() {
+    const settings =
+      await safeGet([
+        "enabled",
+        "blockedCount",
+      ]);
+
+    return {
+      enabled:
+        settings.enabled ?? true,
+      blockedCount:
+        settings.blockedCount ?? 0,
+    };
+  }
+
+  async function incrementCounter() {
+    const data =
+      await safeGet([
+        "blockedCount",
+      ]);
+
+    await safeSet({
+      blockedCount:
+        (data.blockedCount || 0) + 1,
     });
   }
 
-  function incrementCounter() {
-    chrome.storage.local.get(
-      ["blockedCount"],
-      (data) => {
-        chrome.storage.local.set({
-          blockedCount:
-            (data.blockedCount || 0) + 1,
-        });
-      }
-    );
-  }
-
-  function redirectToSubscriptions() {
-    incrementCounter();
+  async function redirectToSubscriptions() {
+    await incrementCounter();
 
     location.replace(
       SUBSCRIPTIONS_URL
@@ -62,21 +98,21 @@
     );
   }
 
-  function redirectHome() {
+  async function redirectHome() {
     if (isHomePage()) {
-      redirectToSubscriptions();
+      await redirectToSubscriptions();
     }
   }
 
-  function blockShorts() {
+  async function blockShorts() {
     if (isShortsPage()) {
-      redirectToSubscriptions();
+      await redirectToSubscriptions();
     }
   }
 
-  function blockExplore() {
+  async function blockExplore() {
     if (isExplorePage()) {
-      redirectToSubscriptions();
+      await redirectToSubscriptions();
     }
   }
 
@@ -88,14 +124,20 @@
       ".ytp-endscreen-content",
     ];
 
-    selectors.forEach((selector) => {
-      document
-        .querySelectorAll(selector)
-        .forEach((element) => {
-          element.style.display =
-            "none";
-        });
-    });
+    selectors.forEach(
+      (selector) => {
+        document
+          .querySelectorAll(
+            selector
+          )
+          .forEach(
+            (element) => {
+              element.style.display =
+                "none";
+            }
+          );
+      }
+    );
   }
 
   function removeShortsElements() {
@@ -106,14 +148,20 @@
       '[title="Shorts"]',
     ];
 
-    selectors.forEach((selector) => {
-      document
-        .querySelectorAll(selector)
-        .forEach((element) => {
-          element.style.display =
-            "none";
-        });
-    });
+    selectors.forEach(
+      (selector) => {
+        document
+          .querySelectorAll(
+            selector
+          )
+          .forEach(
+            (element) => {
+              element.style.display =
+                "none";
+            }
+          );
+      }
+    );
   }
 
   async function run() {
@@ -124,20 +172,18 @@
       return;
     }
 
-    redirectHome();
+    await redirectHome();
 
-    blockShorts();
+    await blockShorts();
 
-    blockExplore();
+    await blockExplore();
 
     removeRecommendations();
 
     removeShortsElements();
   }
 
-  run();
-
-  setInterval(run, 1000);
+  run().catch(console.error);
 
   let currentUrl =
     location.href;
@@ -151,26 +197,46 @@
         currentUrl =
           location.href;
 
-        setTimeout(run, 300);
+        setTimeout(() => {
+          run().catch(
+            console.error
+          );
+        }, 500);
       }
     });
 
-  observer.observe(
-    document.body,
-    {
-      childList: true,
-      subtree: true,
-    }
-  );
+  function startObserver() {
+    if (!document.body) {
+      setTimeout(
+        startObserver,
+        100
+      );
 
-  chrome.storage.onChanged.addListener(
-    (changes, areaName) => {
-      if (
-        areaName === "local" &&
-        changes.enabled
-      ) {
-        location.reload();
-      }
+      return;
     }
-  );
+
+    observer.observe(
+      document.body,
+      {
+        childList: true,
+        subtree: true,
+      }
+    );
+  }
+
+  startObserver();
+
+  setInterval(() => {
+    getSettings()
+      .then((settings) => {
+        if (
+          settings.enabled
+        ) {
+          removeRecommendations();
+
+          removeShortsElements();
+        }
+      })
+      .catch(() => {});
+  }, 2000);
 })();
