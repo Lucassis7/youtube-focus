@@ -1,5 +1,22 @@
-(function () {
+(() => {
   "use strict";
+
+  const SUBSCRIPTIONS_URL =
+    "https://www.youtube.com/feed/subscriptions";
+
+  async function getSettings() {
+    return new Promise((resolve) => {
+      chrome.storage.local.get(
+        ["enabled", "blockedCount"],
+        (data) => {
+          resolve({
+            enabled: data.enabled ?? true,
+            blockedCount: data.blockedCount ?? 0,
+          });
+        }
+      );
+    });
+  }
 
   function incrementCounter() {
     chrome.storage.local.get(
@@ -13,45 +30,53 @@
     );
   }
 
-  function redirectHome() {
-    const isHome =
+  function redirectToSubscriptions() {
+    incrementCounter();
+
+    location.replace(
+      SUBSCRIPTIONS_URL
+    );
+  }
+
+  function isHomePage() {
+    return (
       location.pathname === "/" &&
-      !location.search;
+      !location.search
+    );
+  }
 
-    if (isHome) {
-      incrementCounter();
+  function isShortsPage() {
+    return location.pathname.startsWith(
+      "/shorts"
+    );
+  }
 
-      location.replace(
-        "https://www.youtube.com/feed/subscriptions"
-      );
+  function isExplorePage() {
+    return (
+      location.pathname.includes(
+        "/feed/explore"
+      ) ||
+      location.pathname.includes(
+        "/feed/trending"
+      )
+    );
+  }
+
+  function redirectHome() {
+    if (isHomePage()) {
+      redirectToSubscriptions();
     }
   }
 
   function blockShorts() {
-    if (
-      location.pathname.startsWith(
-        "/shorts"
-      )
-    ) {
-      incrementCounter();
-
-      location.replace(
-        "https://www.youtube.com/feed/subscriptions"
-      );
+    if (isShortsPage()) {
+      redirectToSubscriptions();
     }
   }
 
   function blockExplore() {
-    if (
-      location.pathname.includes(
-        "/feed/explore"
-      )
-    ) {
-      incrementCounter();
-
-      location.replace(
-        "https://www.youtube.com/feed/subscriptions"
-      );
+    if (isExplorePage()) {
+      redirectToSubscriptions();
     }
   }
 
@@ -66,13 +91,39 @@
     selectors.forEach((selector) => {
       document
         .querySelectorAll(selector)
-        .forEach((el) => {
-          el.style.display = "none";
+        .forEach((element) => {
+          element.style.display =
+            "none";
         });
     });
   }
 
-  function run() {
+  function removeShortsElements() {
+    const selectors = [
+      "ytd-reel-shelf-renderer",
+      "ytd-rich-section-renderer",
+      'a[href="/shorts"]',
+      '[title="Shorts"]',
+    ];
+
+    selectors.forEach((selector) => {
+      document
+        .querySelectorAll(selector)
+        .forEach((element) => {
+          element.style.display =
+            "none";
+        });
+    });
+  }
+
+  async function run() {
+    const settings =
+      await getSettings();
+
+    if (!settings.enabled) {
+      return;
+    }
+
     redirectHome();
 
     blockShorts();
@@ -80,18 +131,22 @@
     blockExplore();
 
     removeRecommendations();
+
+    removeShortsElements();
   }
 
   run();
 
   setInterval(run, 1000);
 
-  let currentUrl = location.href;
+  let currentUrl =
+    location.href;
 
   const observer =
     new MutationObserver(() => {
       if (
-        currentUrl !== location.href
+        currentUrl !==
+        location.href
       ) {
         currentUrl =
           location.href;
@@ -105,6 +160,17 @@
     {
       childList: true,
       subtree: true,
+    }
+  );
+
+  chrome.storage.onChanged.addListener(
+    (changes, areaName) => {
+      if (
+        areaName === "local" &&
+        changes.enabled
+      ) {
+        location.reload();
+      }
     }
   );
 })();
