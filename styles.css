@@ -1,0 +1,25 @@
+ytd-reel-shelf-renderer,
+ytd-rich-section-renderer {
+  display: none !important;
+}
+
+a[href="/shorts"] {
+  display: none !important;
+}
+
+a[href="/feed/explore"] {
+  display: none !important;
+}
+
+#secondary {
+  display: none !important;
+}
+
+ytd-watch-next-secondary-results-renderer {
+  display: none !important;
+}
+
+.ytp-ce-element,
+.ytp-endscreen-content {
+  display: none !important;
+}
